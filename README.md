@@ -12,7 +12,7 @@ uvicorn docrouter.api:app --app-dir src     # API docs at http://localhost:8000/
 ```
 
 DistilBERT weights are too large for git. Put `model.safetensors` in `models/member5_distilbert/distilbert_handoff/model/`.
-Download link: _add your Drive link here_
+Download link: (https://drive.google.com/drive/folders/1kDjN8x4Xa0B7ILIVITFd2cWNj_aTPwsd)
 
 ## Experiment tracking
 ```bash
