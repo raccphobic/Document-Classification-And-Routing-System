@@ -97,7 +97,22 @@ MODELS = {
             "Contract": (0.9964, 0.9717, 0.9839, 283), "Correspondence": (0.9109, 0.9262, 0.9185, 298),
             "Invoice": (0.9253, 0.9628, 0.9437, 296), "Request": (1.0, 1.0, 1.0, 297)},
     },
+    "TF-IDF + XGBoost": {
+        "family": "Ensemble", "owner": "Member 3",
+        "setup": "TF-IDF + chi-square feature selection (k=5000) + XGBoost (150 trees, max_depth=4, "
+                 "learning_rate=0.2, multi:softprob); 8-candidate randomized search x 3-fold CV",
+        "accuracy": 0.9744, "macro_f1": 0.9746, "weighted_f1": 0.9745, "errors": 45,
+        "train_seconds": None, "proba": True,
+        "report": {
+            "Application": (0.9861, 0.9726, 0.9793, 292), "Complaint": (0.9899, 0.9966, 0.9932, 295),
+            "Contract": (0.9964, 0.9753, 0.9857, 283), "Correspondence": (0.9398, 0.9430, 0.9414, 298),
+            "Invoice": (0.9498, 0.9595, 0.9546, 296), "Request": (0.9867, 1.0, 0.9933, 297)},
+    },
 }
+
+# Member 3 test results (scored once, after selection on validation)
+ENSEMBLE_TEST = {"TF-IDF + Random Forest": {"accuracy": 0.9756, "macro_f1": 0.9757, "errors": 43},
+                 "TF-IDF + XGBoost": {"accuracy": 0.9722, "macro_f1": 0.9723, "errors": 49}}
 
 # BiLSTM test results (Member 4 notebook, run BiLSTM_64_GloVe_192, test split evaluated once)
 BILSTM_TEST = {"accuracy": 0.9779, "macro_precision": 0.9782, "macro_recall": 0.9779,
@@ -225,8 +240,8 @@ with tab_overview:
         "(0.9870 macro F1) but only about 0.2 points ahead of the Linear SVM (0.9848), which is within the "
         "~0.5-point noise Member 5's notebook notes for a single training run. The SVM trains in under a "
         "second and is a few MB; DistilBERT is about 255 MB and took ~277 ms per document on CPU. "
-        "The BiLSTM (0.9747) trails the TF-IDF models. Only the BiLSTM (0.9780) and DistilBERT (0.9847) "
-        "were also scored once on the test set.")
+        "The BiLSTM (0.9747) and XGBoost (0.9746) trail the TF-IDF linear models. Scored once on the test set: "
+        "DistilBERT 0.9847, BiLSTM 0.9780, Random Forest 0.9757 and XGBoost 0.9723.")
 
 # ---------------- Model details ----------------
 with tab_detail:
@@ -240,6 +255,10 @@ with tab_detail:
     cols[1].metric("Macro F1", f"{m['macro_f1']:.4f}")
     cols[2].metric("Errors", m["errors"] if m["errors"] is not None else "n/a")
     cols[3].metric("Train time", f"{m['train_seconds']:.1f}s" if m["train_seconds"] is not None else "n/a")
+    if name in ENSEMBLE_TEST:
+        t = ENSEMBLE_TEST[name]
+        st.caption(f"Test set (scored once): accuracy {t['accuracy']:.4f} · macro F1 {t['macro_f1']:.4f} · "
+                   f"{t['errors']} errors of 1,761")
 
     # BiLSTM has no saved per-class validation report, so show its test report instead
     use_test = m["report"] is None and name == "BiLSTM + GloVe"
@@ -338,6 +357,9 @@ def find_vectorizer(model, vec_files):
 def predict_sklearn(path, vec_files, clean):
     import numpy as np
     model = load_joblib(str(path))
+    clf = getattr(model, "named_steps", {}).get("clf")
+    if clf is not None and type(clf).__name__ == "XGBClassifier":
+        clf.set_params(device="cpu", n_jobs=1)          # trained on a Colab GPU; run it on CPU here
     if hasattr(model, "named_steps"):                 # Member 3 pipelines take raw text_clean
         X = [clean]
     else:
