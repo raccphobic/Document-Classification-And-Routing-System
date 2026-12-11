@@ -263,39 +263,234 @@ with tab_bilstm:
         st.dataframe(BILSTM_EXPERIMENTS, hide_index=True, width="stretch")
 
 # ---------------- Try it ----------------
-with tab_try:
-    st.subheader("Classify a document")
-    st.write("This tab loads the models you saved with `joblib` in the notebooks. "
-             "Copy your `outputs/` folder next to `app.py` (it should contain `vectorizers/` and `models/`).")
+import html as _html
+import json
+import re
+import unicodedata
 
-    out_dir = Path(st.sidebar.text_input("Outputs folder", "outputs"))
-    vec_path = out_dir / "vectorizers" / "tfidf_vectorizer.joblib"
-    model_files = sorted((out_dir / "models").glob("*.joblib")) if (out_dir / "models").exists() else []
+SAMPLES = {
+    "Invoice": "INVOICE No. 1042  Date: 12 March 2024. Total amount due: $350.00. Payment terms: net 30 days. Please remit to Accounts Receivable.",
+    "Complaint": "I am writing to file a complaint about unauthorized charges on my account. The company has not responded to my dispute.",
+    "Contract": "This Agreement is entered into by and between the parties and shall be governed by the laws of the State. Termination. Indemnification.",
+    "Request": "Please send me the requested documents at your earliest convenience. I would like to request an update on my file.",
+}
 
-    if not model_files:
-        st.warning(f"No models found in `{out_dir}/models/`. Add your `.joblib` files to enable this tab.")
+
+def strip_noise(raw: str) -> str:
+    """Member 1's light cleaning (= the `text_light` column). DistilBERT was trained on this."""
+    t = _html.unescape(raw)
+    t = re.sub(r"<[^>]+>", " ", t)
+    t = re.sub(r"(https?://|www\.)\S+", " ", t)
+    t = re.sub(r"#{2,}", " ", t)
+    t = unicodedata.normalize("NFKC", t)
+    t = re.sub(r"[\x00-\x1f\x7f]", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def clean_text(raw: str) -> str:
+    """Member 1's full cleaning (= the `text_clean` column): lowercase, numbers -> 0."""
+    return re.sub(r"\d+", "0", strip_noise(raw).lower())
+
+
+def extract_text(uploaded) -> str:
+    """Pull plain text out of an uploaded txt / pdf / docx / image file."""
+    import io
+    name = uploaded.name.lower()
+    data = uploaded.getvalue()
+    if name.endswith((".txt", ".md", ".csv")):
+        return data.decode("utf-8", errors="ignore")
+    if name.endswith(".pdf"):
+        from pypdf import PdfReader
+        return "\n".join((pg.extract_text() or "") for pg in PdfReader(io.BytesIO(data)).pages)
+    if name.endswith(".docx"):
+        import docx
+        return "\n".join(par.text for par in docx.Document(io.BytesIO(data)).paragraphs)
+    if name.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff")):
+        from PIL import Image
+        import pytesseract
+        return pytesseract.image_to_string(Image.open(io.BytesIO(data)))
+    raise ValueError("Unsupported file type")
+
+
+@st.cache_resource
+def load_joblib(path: str):
+    import joblib
+    return joblib.load(path)
+
+
+@st.cache_resource
+def load_bilstm(bundle_dir: str):
+    import tensorflow as tf
+    b = Path(bundle_dir)
+    cfg = json.loads((b / "model_config.json").read_text())
+    word_index = json.loads((b / "tokenizer.json").read_text())["word_index"]
+    model = tf.keras.models.load_model(b / "best_bilstm.keras", compile=False)
+    return model, cfg, word_index
+
+
+def n_features_of(obj):
+    if hasattr(obj, "vocabulary_"):
+        return len(obj.vocabulary_)
+    return getattr(obj, "n_features_in_", None)
+
+
+def find_vectorizer(model, vec_files):
+    """Pick the saved TF-IDF vectorizer whose feature count matches the model."""
+    want = n_features_of(model)
+    for vf in vec_files:
+        vec = load_joblib(str(vf))
+        if want is None or n_features_of(vec) == want:
+            return vec
+    return None
+
+
+def predict_sklearn(path, vec_files, clean):
+    import numpy as np
+    model = load_joblib(str(path))
+    if hasattr(model, "named_steps"):                 # Member 3 pipelines take raw text_clean
+        X = [clean]
     else:
-        import joblib
+        vec = find_vectorizer(model, vec_files)
+        if vec is None:
+            raise ValueError("no saved vectorizer matches this model's feature count")
+        X = vec.transform([clean])
+    pred = int(model.predict(X)[0])
+    probs, note = None, ""
+    if hasattr(model, "predict_proba"):
+        probs = pd.Series(model.predict_proba(X)[0], index=CLASSES)
+    elif hasattr(model, "decision_function"):          # LinearSVC: scores, not probabilities
+        sc = np.ravel(model.decision_function(X))
+        probs = pd.Series(np.exp(sc) / np.exp(sc).sum(), index=CLASSES)
+        note = "SVM has no true probabilities; bars show a softmax of its decision scores."
+    return CLASSES[pred], probs, note
 
-        @st.cache_resource
-        def load(path: str):
-            return joblib.load(path)
 
-        choice = st.selectbox("Model file", model_files, format_func=lambda p: p.name)
-        text = st.text_area("Document text (lowercase, preprocessed like `text_clean`)", height=180,
-                            placeholder="e.g. invoice no 1042 total due $350 payment terms net 30 ...")
-        if st.button("Classify", type="primary") and text.strip():
+@st.cache_resource
+def load_distilbert(root: str):
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    r = Path(root)
+    cfg = json.loads((r / "routing_config.json").read_text(encoding="utf-8"))
+    labels = json.loads((r / "label_mapping.json").read_text(encoding="utf-8"))
+    id2label = {int(k): v for k, v in labels["id2label"].items()}
+    tok = AutoTokenizer.from_pretrained(r / "tokenizer")
+    model = AutoModelForSequenceClassification.from_pretrained(r / "model").eval()
+    return model, tok, id2label, cfg
+
+
+def predict_distilbert(root, raw_text):
+    """Same steps as the bundle's inference.py, without importing its preprocess.py."""
+    import torch
+    import torch.nn.functional as F
+    model, tok, id2label, cfg = load_distilbert(str(root))
+    enc = tok(strip_noise(raw_text), truncation=True, max_length=int(cfg["max_length"]), return_tensors="pt")
+    with torch.no_grad():
+        logits = model(**enc).logits.float()
+    p = F.softmax(logits / float(cfg["temperature"]), dim=-1)[0].numpy()
+    probs = pd.Series(p, index=[id2label[i] for i in range(len(p))])
+    review = bool(probs.max() < float(cfg["review_threshold"]))
+    return probs.idxmax(), probs, review
+
+
+def predict_bilstm(bundle_dir, clean):
+    import numpy as np
+    model, cfg, word_index = load_bilstm(str(bundle_dir))
+    oov, L = cfg["oov_index"], cfg["sequence_length"]
+    ids = [word_index.get(t, oov) for t in re.findall(cfg["token_pattern"], clean)] or [oov]
+    x = np.zeros((1, L), dtype=np.int32)
+    ids = ids[:L]
+    x[0, :len(ids)] = ids
+    probs = pd.Series(np.asarray(model.predict(x, verbose=0))[0], index=CLASSES)
+    return probs.idxmax(), probs, ""
+
+
+with tab_try:
+    st.subheader("Upload a document and see what type it is")
+    out_dir = Path(st.sidebar.text_input("Outputs folder", "outputs"))
+    models_dir, vec_dir = out_dir / "models", out_dir / "vectorizers"
+    sk_files = sorted(models_dir.glob("*.joblib")) if models_dir.exists() else []
+    vec_files = sorted(vec_dir.glob("*.joblib")) if vec_dir.exists() else []
+    bilstm_hits = list(out_dir.rglob("best_bilstm.keras")) if out_dir.exists() else []
+
+    distil_hits = ([p.parent for p in out_dir.rglob("routing_config.json")
+                    if (p.parent / "model").is_dir() and (p.parent / "tokenizer").is_dir()]
+                   if out_dir.exists() else [])
+    distil_zips = list(out_dir.rglob("distilbert_handoff.zip")) if out_dir.exists() else []
+    if not distil_hits and distil_zips:
+        st.info(f"Found `{distil_zips[0].name}` but it isn't unzipped yet.")
+        if st.button("Unzip the DistilBERT bundle"):
+            import zipfile
+            with st.spinner("Unzipping (~250 MB)..."):
+                with zipfile.ZipFile(distil_zips[0]) as z:
+                    z.extractall(out_dir / "distilbert_handoff")
+            st.rerun()
+
+    # entries: (display name, kind, path)
+    entries = [(p.stem, "sk", p) for p in sk_files]
+    if bilstm_hits:
+        entries.append(("bilstm_glove", "bilstm", bilstm_hits[0].parent))
+    if distil_hits:
+        entries.append(("distilbert", "distilbert", distil_hits[0]))
+
+    if not entries:
+        st.warning(
+            f"No models found in `{out_dir}/`. Download the `outputs` folder from Google Drive "
+            "(GraduationProject_depi/outputs) and put it next to this app. "
+            "It needs `models/*.joblib` and `vectorizers/*.joblib`; the BiLSTM needs its `bilstm_handoff` folder.")
+    else:
+        st.caption(f"Found {len(sk_files)} classic model(s), {len(vec_files)} vectorizer(s)"
+                   + (", the BiLSTM" if bilstm_hits else "") + (", DistilBERT" if distil_hits else "") + ".")
+
+        uploaded = st.file_uploader("Upload a document", type=["pdf", "docx", "txt", "png", "jpg", "jpeg", "tif"])
+        initial, key = "", "pasted"
+        if uploaded is not None:
             try:
-                model = load(str(choice))
-                # Pipelines from Member 3 include the vectorizer; the others need the separate one.
-                if hasattr(model, "named_steps"):
-                    X = [text.lower()]
-                else:
-                    X = load(str(vec_path)).transform([text.lower()])
-                pred = int(model.predict(X)[0])
-                st.success(f"Predicted class: **{CLASSES[pred]}**")
-                if hasattr(model, "predict_proba"):
-                    probs = pd.Series(model.predict_proba(X)[0], index=CLASSES)
-                    st.bar_chart(probs)
-            except Exception as e:  # keep the demo friendly
-                st.error(f"Could not run this model: {e}")
+                initial, key = extract_text(uploaded), f"file_{uploaded.file_id}"
+                if not initial.strip():
+                    st.warning("No text could be read from this file (is it a scan? Images need OCR set up).")
+            except Exception as e:
+                st.error(f"Could not read this file: {e}")
+        else:
+            sample = st.pills("...or load a sample", list(SAMPLES))
+            initial, key = SAMPLES.get(sample, ""), f"sample_{sample}"
+        text = st.text_area("Document text (you can edit it)", value=initial, height=160, key=key)
+
+        mode = st.radio("Mode", ["Compare all models", "Single model"], horizontal=True)
+        chosen = entries if mode == "Compare all models" else [
+            st.selectbox("Model", entries, format_func=lambda e: e[0])]
+
+        if st.button("Classify", type="primary") and text.strip():
+            clean = clean_text(text)
+            with st.expander("Text as the models see it (after the team's cleaning)"):
+                st.write(clean[:1500] + (" ..." if len(clean) > 1500 else ""))
+
+            results, details = [], {}
+            for name, kind, path in chosen:
+                try:
+                    flag = ""
+                    if kind == "sk":
+                        label, probs, note = predict_sklearn(path, vec_files, clean)
+                    elif kind == "bilstm":
+                        label, probs, note = predict_bilstm(path, clean)
+                    else:                                   # DistilBERT reads the raw text itself
+                        label, probs, review = predict_distilbert(path, text)
+                        note, flag = "", ("low confidence: send to human review" if review else "")
+                    conf = float(probs.max()) if probs is not None and not note else None
+                    results.append({"Model": name, "Prediction": label, "Confidence": conf, "Note": flag})
+                    details[name] = (probs, note)
+                except Exception as e:
+                    results.append({"Model": name, "Prediction": f"error: {e}", "Confidence": None, "Note": ""})
+
+            res = pd.DataFrame(results)
+            ok = res[~res["Prediction"].str.startswith("error")]["Prediction"]
+            if len(ok):
+                top = ok.value_counts()
+                st.success(f"**{top.index[0]}**" + (f"  ({top.iloc[0]} of {len(ok)} models agree)" if len(ok) > 1 else ""))
+            st.dataframe(res, hide_index=True, width="stretch", column_config={
+                "Confidence": st.column_config.ProgressColumn(format="%.2f", min_value=0.0, max_value=1.0)})
+
+            for name, (probs, note) in details.items():
+                if probs is not None:
+                    with st.expander(f"Class scores: {name}"):
+                        st.bar_chart(probs)
+                        if note:
+                            st.caption(note)

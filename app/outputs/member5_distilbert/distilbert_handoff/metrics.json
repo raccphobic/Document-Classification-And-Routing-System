@@ -1,0 +1,161 @@
+{
+  "model_version": "DistilBERT_len384_lr5e-5-20261210-6b37654e",
+  "selected_experiment": "DistilBERT_len384_lr5e-5",
+  "text_column": "text_light",
+  "data_file": "Combined Datasets (Balanced and Unbalanced)/combined_dataset_after_preprocessing.csv",
+  "data_sha256": "6b37654e7d13012c93c3c5bd5d595acafb0f5fc5f9d8ce04754afdaa326c6f49",
+  "validation": {
+    "accuracy": 0.986939239068711,
+    "macro_precision": 0.9870867947664504,
+    "macro_recall": 0.9870354535422834,
+    "macro_f1": 0.9870492345859359,
+    "weighted_f1": 0.986945678305802,
+    "n_errors": 23,
+    "n_rows": 1761
+  },
+  "validation_excluding_train_duplicates": {
+    "accuracy": 0.9864066193853428,
+    "macro_precision": 0.9870867947664504,
+    "macro_recall": 0.9870354535422834,
+    "macro_f1": 0.9870492345859359,
+    "weighted_f1": 0.9864133212154358,
+    "n_errors": 23,
+    "n_rows": 1692
+  },
+  "test": {
+    "accuracy": 0.9846678023850085,
+    "macro_precision": 0.9847383181261603,
+    "macro_recall": 0.9847011698924782,
+    "macro_f1": 0.9847058534578282,
+    "weighted_f1": 0.9846651243651905,
+    "n_errors": 27,
+    "n_rows": 1761
+  },
+  "test_excluding_train_duplicates": {
+    "accuracy": 0.9841456253669995,
+    "macro_precision": 0.9847383181261603,
+    "macro_recall": 0.9847011698924782,
+    "macro_f1": 0.9847058534578282,
+    "weighted_f1": 0.9841428561403996,
+    "n_errors": 27,
+    "n_rows": 1703
+  },
+  "test_real_non_synthetic": {
+    "accuracy": 0.9840047393364929,
+    "macro_precision": 0.9825944121056024,
+    "macro_recall": 0.9832266011533356,
+    "macro_f1": 0.9828912872137318,
+    "weighted_f1": 0.9840148452618659,
+    "n_errors": 27,
+    "n_rows": 1688
+  },
+  "test_rvl_only": {
+    "accuracy": 0.9678615574783683,
+    "macro_precision": 0.7266575486547393,
+    "macro_recall": 0.7257019706955207,
+    "macro_f1": 0.7261598551406372,
+    "weighted_f1": 0.9690841316997216,
+    "n_errors": 26,
+    "n_rows": 809
+  },
+  "test_by_source": [
+    {
+      "source": "CFPB",
+      "n": 298,
+      "accuracy": 1.0,
+      "n_errors": 0,
+      "classes": "Complaint"
+    },
+    {
+      "source": "CUAD",
+      "n": 290,
+      "accuracy": 0.996551724137931,
+      "n_errors": 1,
+      "classes": "Contract"
+    },
+    {
+      "source": "RVL",
+      "n": 809,
+      "accuracy": 0.9678615574783683,
+      "n_errors": 26,
+      "classes": "Application, Correspondence, Invoice"
+    },
+    {
+      "source": "bitext",
+      "n": 291,
+      "accuracy": 1.0,
+      "n_errors": 0,
+      "classes": "Request"
+    },
+    {
+      "source": "synthetic",
+      "n": 73,
+      "accuracy": 1.0,
+      "n_errors": 0,
+      "classes": "Invoice"
+    }
+  ],
+  "calibration": {
+    "temperature": 1.4354182803785787,
+    "val_ece_before": 0.011673373840262723,
+    "val_ece_after": 0.004532490177360363,
+    "val_nll_before": 0.06846404075622559,
+    "val_nll_after": 0.05622709169983864,
+    "test_ece_after": 0.005712807990826395,
+    "test_ece_uncalibrated": 0.012884757520122206,
+    "test_mean_confidence": 0.9903806447982788,
+    "test_accuracy": 0.9846678023850085
+  },
+  "routing_on_test": {
+    "threshold": 0.85,
+    "automation_rate": 0.9931856899488927,
+    "human_review_rate": 0.006814310051107331,
+    "auto_accuracy": 0.9879931389365352
+  },
+  "latency_cpu": {
+    "p50_ms": 277.38983149993146,
+    "p95_ms": 543.1623881999599,
+    "p99_ms": 592.1568601399963,
+    "n_docs": 100,
+    "threads": 1,
+    "device": "cpu",
+    "max_length": 384,
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1"
+  },
+  "experiments": [
+    {
+      "experiment": "DistilBERT_len384_lr5e-5",
+      "max_length": 384,
+      "lr": 5e-05,
+      "best_epoch": 4,
+      "val_macro_f1": 0.9870492345859359,
+      "train_minutes": 6.3
+    },
+    {
+      "experiment": "DistilBERT_len384_lr3e-5",
+      "max_length": 384,
+      "lr": 3e-05,
+      "best_epoch": 4,
+      "val_macro_f1": 0.9859265367691843,
+      "train_minutes": 6.5
+    },
+    {
+      "experiment": "DistilBERT_len256_lr5e-5",
+      "max_length": 256,
+      "lr": 5e-05,
+      "best_epoch": 3,
+      "val_macro_f1": 0.984249620846807,
+      "train_minutes": 4.4
+    }
+  ],
+  "training_config": {
+    "batch_size": 16,
+    "max_epochs": 4,
+    "patience": 1,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "seed": 42,
+    "amp": true
+  }
+}

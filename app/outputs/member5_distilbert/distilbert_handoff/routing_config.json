@@ -1,0 +1,24 @@
+{
+  "model_version": "DistilBERT_len384_lr5e-5-20261210-6b37654e",
+  "max_length": 384,
+  "temperature": 1.4354182803785787,
+  "review_threshold": 0.85,
+  "threshold_source": "validation policy",
+  "threshold_policy": {
+    "target_auto_accuracy": 0.99,
+    "min_automation_rate": 0.8,
+    "fallback_threshold": 0.9,
+    "fitted_on": "validation"
+  },
+  "routing_table": {
+    "Application": "HR",
+    "Complaint": "Customer Relations",
+    "Contract": "Legal",
+    "Correspondence": "General Administration",
+    "Invoice": "Accounts Payable",
+    "Request": "Customer Support"
+  },
+  "review_destination": "Human Review",
+  "routing_table_approved": false,
+  "routing_note": "Department names are PLACEHOLDERS. The team/business owner must approve them, then set routing_table_approved to true."
+}

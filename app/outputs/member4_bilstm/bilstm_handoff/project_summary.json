@@ -1,0 +1,113 @@
+{
+  "project": "AI Document Classification and Routing System",
+  "member": "Member 4 - BiLSTM",
+  "model_type": "Bidirectional LSTM",
+  "embedding": "glove-wiki-gigaword-100",
+  "classes": [
+    "Application",
+    "Complaint",
+    "Contract",
+    "Correspondence",
+    "Invoice",
+    "Request"
+  ],
+  "best_experiment": "BiLSTM_64_GloVe_192",
+  "sequence_length": 192,
+  "lstm_units": 64,
+  "embedding_trainable": false,
+  "validation_metrics": {
+    "accuracy": 0.9744463373083475,
+    "macro_precision": 0.9748521949147385,
+    "macro_recall": 0.9746110598516936,
+    "macro_f1": 0.9747154963528212
+  },
+  "validation_macro_f1_excl_train_dups": 0.9747154963528212,
+  "test_metrics": {
+    "accuracy": 0.9778534923339012,
+    "macro_precision": 0.9782488261853767,
+    "macro_recall": 0.977947880427635,
+    "macro_f1": 0.9779988455602155,
+    "weighted_f1": 0.977930878537961
+  },
+  "test_metrics_excl_train_dups": {
+    "accuracy": 0.9770992366412213,
+    "macro_precision": 0.9782488261853767,
+    "macro_recall": 0.977947880427635,
+    "macro_f1": 0.9779988455602155,
+    "weighted_f1": 0.9771792584294476
+  },
+  "test_metrics_real_documents_only": {
+    "n": 1397,
+    "classes_scored": [
+      "Application",
+      "Complaint",
+      "Contract",
+      "Correspondence",
+      "Invoice"
+    ],
+    "accuracy": 0.972083035075161,
+    "macro_f1": 0.9706541529905955
+  },
+  "test_same_source_metrics": {
+    "RVL": {
+      "n": 809,
+      "classes": [
+        "Application",
+        "Correspondence",
+        "Invoice"
+      ],
+      "accuracy": 0.957972805933251,
+      "macro_f1": 0.958039913883406
+    },
+    "synthetic": {
+      "n": 364,
+      "classes": [
+        "Invoice",
+        "Request"
+      ],
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    }
+  },
+  "shortcut_baseline_val_macro_f1": 0.829274925811335,
+  "calibration": {
+    "val_ece": 0.011651278049819882,
+    "test_ece": 0.008790931127614261
+  },
+  "routing_threshold": {
+    "chosen_on_validation": 0.95,
+    "val_automation_rate": 0.9341283361726291,
+    "val_routing_accuracy": 0.9927051671732523,
+    "test_automation_rate": 0.9363997728563316,
+    "test_routing_accuracy": 0.9951485748938751
+  },
+  "latency_cpu": {
+    "p50_ms": 37.66313599987825,
+    "p95_ms": 51.73625695009602,
+    "p99_ms": 58.451724110113865
+  },
+  "baseline_val_macro_f1": {
+    "TF-IDF + Linear SVM (1-2gram, min_df=5)": 0.9848,
+    "TF-IDF + Logistic Regression (1-2gram, min_df=5)": 0.9797,
+    "TF-IDF + Multinomial NB (1-2gram, min_df=5)": 0.9768
+  },
+  "bilstm_minus_best_baseline_points": -1.0084503647178833,
+  "mlflow": {
+    "experiment": "Document_Classification_BiLSTM",
+    "registered_model": "DocumentClassificationBiLSTM",
+    "version": "1",
+    "run_id": "721c2e5602d1440bbe9e23c67913c79a",
+    "tracking_uri": "sqlite:////content/member4_run_20261210_222522/mlflow_member4.db"
+  },
+  "dataset": {
+    "file": "combined_dataset_after_preprocessing.csv",
+    "sha256": "20b0f73442eeed21d6450fb1b9c4dcf565430515ae525ff4fd64a98d1f5f3337",
+    "rows": 11706,
+    "train_dups_in_val": 69,
+    "train_dups_in_test": 58
+  },
+  "versions": {
+    "tensorflow": "2.21.0",
+    "mlflow": "3.18.1"
+  }
+}

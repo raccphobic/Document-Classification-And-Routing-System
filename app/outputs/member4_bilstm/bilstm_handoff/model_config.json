@@ -1,0 +1,35 @@
+{
+  "model_name": "DocumentClassificationBiLSTM",
+  "experiment": "BiLSTM_64_GloVe_192",
+  "input_text_column": "text_clean",
+  "token_pattern": "\\b\\w+\\b|[$%]",
+  "min_freq": 2,
+  "sequence_length": 192,
+  "padding": "post",
+  "truncating": "post",
+  "pad_index": 0,
+  "oov_index": 1,
+  "vocab_size": 35767,
+  "lstm_units": 64,
+  "embedding": "glove-wiki-gigaword-100",
+  "embedding_dim": 100,
+  "embedding_trainable": false,
+  "num_classes": 6,
+  "class_names": [
+    "Application",
+    "Complaint",
+    "Contract",
+    "Correspondence",
+    "Invoice",
+    "Request"
+  ],
+  "label_mapping": {
+    "0": "Application",
+    "1": "Complaint",
+    "2": "Contract",
+    "3": "Correspondence",
+    "4": "Invoice",
+    "5": "Request"
+  },
+  "seed": 42
+}

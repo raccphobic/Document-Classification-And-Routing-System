@@ -1,0 +1,26 @@
+{
+  "id2label": {
+    "0": "Application",
+    "1": "Complaint",
+    "2": "Contract",
+    "3": "Correspondence",
+    "4": "Invoice",
+    "5": "Request"
+  },
+  "label2id": {
+    "Application": 0,
+    "Complaint": 1,
+    "Contract": 2,
+    "Correspondence": 3,
+    "Invoice": 4,
+    "Request": 5
+  },
+  "class_names": [
+    "Application",
+    "Complaint",
+    "Contract",
+    "Correspondence",
+    "Invoice",
+    "Request"
+  ]
+}

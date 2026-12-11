@@ -1,0 +1,12 @@
+                precision    recall  f1-score   support
+
+   Application     0.9966    0.9966    0.9966       292
+     Complaint     1.0000    1.0000    1.0000       295
+      Contract     0.9965    0.9929    0.9947       283
+Correspondence     0.9695    0.9597    0.9646       298
+       Invoice     0.9600    0.9730    0.9664       296
+       Request     1.0000    1.0000    1.0000       297
+
+      accuracy                         0.9869      1761
+     macro avg     0.9871    0.9870    0.9870      1761
+  weighted avg     0.9870    0.9869    0.9869      1761
