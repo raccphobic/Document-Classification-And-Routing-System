@@ -1,1 +1,16 @@
+__pycache__/
+.venv/
+mlflow.db
+mlruns/
+mlartifacts/
+reports/
+predictions.db
 *.safetensors
+# MLflow databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment variables
+.env
+.env.*

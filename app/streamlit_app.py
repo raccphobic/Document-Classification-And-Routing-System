@@ -11,9 +11,16 @@ from pathlib import Path
 
 import altair as alt
 import pandas as pd
+import sys
+
 import streamlit as st
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from docrouter.routing import Router
+
 st.set_page_config(page_title="Document Classifier Models", page_icon="📄", layout="wide")
+
+ROUTER = Router.from_yaml(Path(__file__).resolve().parents[1] / "configs" / "routing.yaml")
 
 CLASSES = ["Application", "Complaint", "Contract", "Correspondence", "Invoice", "Request"]
 
@@ -234,20 +241,27 @@ with tab_detail:
     cols[2].metric("Errors", m["errors"] if m["errors"] is not None else "n/a")
     cols[3].metric("Train time", f"{m['train_seconds']:.1f}s" if m["train_seconds"] is not None else "n/a")
 
-    if m["report"]:
-        st.subheader("Per-class validation report")
-        rep = report_df(m["report"])
+    # BiLSTM has no saved per-class validation report, so show its test report instead
+    use_test = m["report"] is None and name == "BiLSTM + GloVe"
+    report = BILSTM_TEST_REPORT if use_test else m["report"]
+    if report:
+        st.subheader(f"Per-class {'test' if use_test else 'validation'} report")
+        if use_test:
+            st.caption("These per-class results are from the test set. The metrics above are from validation.")
+        rep = report_df(report)
         st.dataframe(rep.style.format({"Precision": "{:.4f}", "Recall": "{:.4f}", "F1": "{:.4f}", "Support": "{:.0f}"}),
                      width="stretch")
         f1 = rep["F1"].reset_index().rename(columns={"index": "Class"})
         st.altair_chart(
-            alt.Chart(f1).mark_bar().encode(
+            alt.Chart(f1).mark_bar(clip=True).encode(
                 x=alt.X("Class:N", sort=CLASSES), y=alt.Y("F1:Q", scale=alt.Scale(domain=[0.9, 1.0])),
                 tooltip=["Class", "F1"]).properties(height=260),
             width="stretch")
         weakest = rep["F1"].idxmin()
         st.caption(f"Weakest class: **{weakest}** (F1 {rep['F1'].min():.4f}). "
                    "Correspondence and Invoice are the most commonly confused classes across models.")
+    if use_test:
+        st.altair_chart(heatmap(BILSTM_TEST_CM, CLASSES, "Confusion matrix (test set)"), width="stretch")
 
 # ---------------- Try it ----------------
 import html as _html
@@ -368,9 +382,56 @@ def predict_distilbert(root, raw_text):
     return probs.idxmax(), probs, review
 
 
+@st.cache_resource
+def load_bilstm(bundle_dir: str):
+    """Load the Keras model, its settings and its vocabulary from Member 4's folder."""
+    from tensorflow import keras
+    folder = Path(bundle_dir)
+    model = keras.models.load_model(folder / "best_bilstm.keras", compile=False)
+
+    found = {}
+
+    def collect(node):
+        # settings may be nested, or stored as JSON text (Keras tokenizer files do this)
+        if isinstance(node, str) and node[:1] in "{[":
+            try:
+                node = json.loads(node)
+            except ValueError:
+                return
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ("word_index", "vocabulary", "vocab", "oov_index", "oov_token",
+                         "sequence_length", "max_length", "max_len", "token_pattern"):
+                    found.setdefault(k, v)
+                collect(v)
+
+    for f in sorted(folder.glob("*.json")):
+        collect(json.loads(f.read_text(encoding="utf-8")))
+
+    words = found.get("word_index") or found.get("vocabulary") or found.get("vocab")
+    if isinstance(words, str):
+        words = json.loads(words)
+    if isinstance(words, list):              # list position = word id
+        words = {w: i for i, w in enumerate(words)}
+    if not words:
+        raise ValueError(f"no vocabulary found in the .json files in {folder}")
+
+    oov = found.get("oov_index", words.get(found.get("oov_token")))
+    length = (found.get("sequence_length") or found.get("max_length")
+              or found.get("max_len") or model.input_shape[1])
+    cfg = {"oov_index": int(1 if oov is None else oov),
+           "sequence_length": int(length),
+           "token_pattern": found.get("token_pattern") or r"(?u)\b\w+\b|[$%]",
+           "guessed": [n for n, missing in (("unknown-word id", oov is None),
+                                            ("token pattern", not found.get("token_pattern"))) if missing]}
+    return model, cfg, words
+
+
 def predict_bilstm(bundle_dir, clean):
     import numpy as np
     model, cfg, word_index = load_bilstm(str(bundle_dir))
+    if cfg["guessed"]:
+        st.warning(f"BiLSTM: not in the saved files, so assumed: {', '.join(cfg['guessed'])}.")
     oov, L = cfg["oov_index"], cfg["sequence_length"]
     ids = [word_index.get(t, oov) for t in re.findall(cfg["token_pattern"], clean)] or [oov]
     x = np.zeros((1, L), dtype=np.int32)
@@ -382,7 +443,7 @@ def predict_bilstm(bundle_dir, clean):
 
 with tab_try:
     st.subheader("Upload a document and see what type it is")
-    out_dir = Path(st.sidebar.text_input("Outputs folder", "outputs"))
+    out_dir = Path(st.sidebar.text_input("Models folder", "models"))
     models_dir, vec_dir = out_dir / "models", out_dir / "vectorizers"
     sk_files = sorted(models_dir.glob("*.joblib")) if models_dir.exists() else []
     vec_files = sorted(vec_dir.glob("*.joblib")) if vec_dir.exists() else []
@@ -417,19 +478,23 @@ with tab_try:
         st.caption(f"Found {len(sk_files)} classic model(s), {len(vec_files)} vectorizer(s)"
                    + (", the BiLSTM" if bilstm_hits else "") + (", DistilBERT" if distil_hits else "") + ".")
 
-        uploaded = st.file_uploader("Upload a document", type=["pdf", "docx", "txt", "png", "jpg", "jpeg", "tif"])
-        initial, key = "", "pasted"
-        if uploaded is not None:
-            try:
-                initial, key = extract_text(uploaded), f"file_{uploaded.file_id}"
-                if not initial.strip():
-                    st.warning("No text could be read from this file (is it a scan? Images need OCR set up).")
-            except Exception as e:
-                st.error(f"Could not read this file: {e}")
-        else:
-            sample = st.pills("...or load a sample", list(SAMPLES))
+        source = st.radio("Input", ["Type your own", "Upload a file", "Use a sample"], horizontal=True)
+        initial, key = "", "typed"
+        if source == "Upload a file":
+            uploaded = st.file_uploader("Upload a document", type=["pdf", "docx", "txt", "png", "jpg", "jpeg", "tif"])
+            key = "file_none"
+            if uploaded is not None:
+                try:
+                    initial, key = extract_text(uploaded), f"file_{uploaded.file_id}"
+                    if not initial.strip():
+                        st.warning("No text could be read from this file (is it a scan? Images need OCR set up).")
+                except Exception as e:
+                    st.error(f"Could not read this file: {e}")
+        elif source == "Use a sample":
+            sample = st.pills("Load a sample", list(SAMPLES))
             initial, key = SAMPLES.get(sample, ""), f"sample_{sample}"
-        text = st.text_area("Document text (you can edit it)", value=initial, height=160, key=key)
+        text = st.text_area("Type or paste your text here" if source == "Type your own"
+                            else "Document text (you can edit it)", value=initial, height=160, key=key)
 
         mode = st.radio("Mode", ["Compare all models", "Single model"], horizontal=True)
         chosen = entries if mode == "Compare all models" else [
@@ -462,6 +527,7 @@ with tab_try:
             if len(ok):
                 top = ok.value_counts()
                 st.success(f"**{top.index[0]}**" + (f"  ({top.iloc[0]} of {len(ok)} models agree)" if len(ok) > 1 else ""))
+                st.info(f"{top.index[0]} goes to the **{ROUTER.routes[top.index[0]]}** department.")
             st.dataframe(res, hide_index=True, width="stretch", column_config={
                 "Confidence": st.column_config.ProgressColumn(format="%.2f", min_value=0.0, max_value=1.0)})
 
