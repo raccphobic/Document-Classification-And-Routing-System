@@ -51,11 +51,23 @@ MODELS = {
             "Contract": (0.9929, 0.9823, 0.9876, 283), "Correspondence": (0.9550, 0.9262, 0.9404, 298),
             "Invoice": (0.9355, 0.9797, 0.9571, 296), "Request": (1.0, 1.0, 1.0, 297)},
     },
+    "DistilBERT": {
+        "family": "Transformer", "owner": "Member 5",
+        "setup": "distilbert-base-uncased fine-tuned on text_light (max length 384, lr 5e-5, best epoch 4), "
+                 "temperature-scaled probabilities (T=1.44)",
+        "accuracy": 0.9869, "macro_f1": 0.9870, "weighted_f1": 0.9869, "errors": 23,
+        "train_seconds": 378.0, "proba": True,
+        "report": {
+            "Application": (0.9966, 0.9966, 0.9966, 292), "Complaint": (1.0, 1.0, 1.0, 295),
+            "Contract": (0.9965, 0.9929, 0.9947, 283), "Correspondence": (0.9695, 0.9597, 0.9646, 298),
+            "Invoice": (0.9600, 0.9730, 0.9664, 296), "Request": (1.0, 1.0, 1.0, 297)},
+    },
     "BiLSTM + GloVe": {
         "family": "Deep learning", "owner": "Member 4",
-        "setup": "BiLSTM (64 units), frozen GloVe embeddings, sequence length 128, tracked with MLflow",
-        "accuracy": 0.9750, "macro_f1": 0.9753, "weighted_f1": None, "errors": None,
-        "train_seconds": 66.8, "proba": True,
+        "setup": "BiLSTM (64 units), frozen GloVe embeddings, sequence length 192, tracked with MLflow",
+        "accuracy": 0.9744, "macro_f1": 0.9747, "weighted_f1": 0.9745, "errors": 45,
+        "macro_precision": 0.9749, "macro_recall": 0.9746,
+        "train_seconds": 53.0, "proba": True,
         "report": None,
     },
     "TF-IDF + Logistic Regression (baseline)": {
@@ -80,24 +92,24 @@ MODELS = {
     },
 }
 
-# BiLSTM test results (Member 4 notebook, test split evaluated once)
-BILSTM_TEST = {"accuracy": 0.9739, "macro_precision": 0.9742, "macro_recall": 0.9740,
-               "macro_f1": 0.9740, "weighted_f1": 0.9740}
+# BiLSTM test results (Member 4 notebook, run BiLSTM_64_GloVe_192, test split evaluated once)
+BILSTM_TEST = {"accuracy": 0.9779, "macro_precision": 0.9782, "macro_recall": 0.9779,
+               "macro_f1": 0.9780, "weighted_f1": 0.9779}
 BILSTM_TEST_REPORT = {
-    "Application": (0.9930, 0.9692, 0.9809, 292), "Complaint": (0.9933, 0.9933, 0.9933, 298),
-    "Contract": (0.9897, 0.9966, 0.9931, 290), "Correspondence": (0.9172, 0.9422, 0.9295, 294),
-    "Invoice": (0.9522, 0.9426, 0.9474, 296), "Request": (1.0, 1.0, 1.0, 291)}
+    "Application": (0.9965, 0.9760, 0.9862, 292), "Complaint": (0.9966, 0.9866, 0.9916, 298),
+    "Contract": (0.9830, 0.9966, 0.9897, 290), "Correspondence": (0.9279, 0.9626, 0.9449, 294),
+    "Invoice": (0.9655, 0.9459, 0.9556, 296), "Request": (1.0, 1.0, 1.0, 291)}
 BILSTM_TEST_CM = [  # rows = actual, columns = predicted
-    [283, 0, 0, 8, 1, 0], [0, 296, 2, 0, 0, 0], [0, 0, 289, 0, 1, 0],
-    [2, 2, 1, 277, 12, 0], [0, 0, 0, 17, 279, 0], [0, 0, 0, 0, 0, 291]]
+    [285, 0, 0, 7, 0, 0], [0, 294, 4, 0, 0, 0], [0, 0, 289, 0, 1, 0],
+    [0, 1, 1, 283, 9, 0], [1, 0, 0, 15, 280, 0], [0, 0, 0, 0, 0, 291]]
 
 BILSTM_EXPERIMENTS = pd.DataFrame([
-    ("BiLSTM_64_GloVe_128", 128, 64, False, 3665506, 0.9750, 0.9753, 66.8),
-    ("BiLSTM_64_GloVe_320", 320, 64, False, 3665506, 0.9722, 0.9723, 51.8),
-    ("BiLSTM_128_GloVe_320", 320, 128, False, 3819618, 0.9710, 0.9711, 58.1),
-    ("BiLSTM_64_GloVe_256", 256, 64, False, 3665506, 0.9699, 0.9701, 51.5),
-    ("BiLSTM_64_GloVe_192", 192, 64, False, 3665506, 0.9688, 0.9691, 45.4),
-    ("BiLSTM_64_GloVeFT_320", 320, 64, True, 3665506, 0.9688, 0.9690, 33.2),
+    ("BiLSTM_64_GloVe_192", 192, 64, False, 3665506, 0.9744, 0.9747, 53.0),
+    ("BiLSTM_64_GloVe_128", 128, 64, False, 3665506, 0.9727, 0.9729, 42.6),
+    ("BiLSTM_128_GloVe_320", 320, 128, False, 3819618, 0.9722, 0.9725, 62.3),
+    ("BiLSTM_64_GloVeFT_320", 320, 64, True, 3665506, 0.9676, 0.9681, 35.5),
+    ("BiLSTM_64_GloVe_256", 256, 64, False, 3665506, 0.9676, 0.9679, 43.5),
+    ("BiLSTM_64_GloVe_320", 320, 64, False, 3665506, 0.9631, 0.9635, 35.8),
 ], columns=["experiment", "seq_len", "lstm_units", "embedding_trainable", "parameters",
             "val_accuracy", "val_macro_f1", "train_seconds"])
 
@@ -107,24 +119,35 @@ TFIDF_EXPERIMENTS = pd.DataFrame([
 ], columns=["ngram_range", "min_df", "n_features", "val_accuracy", "val_macro_f1", "train_seconds"])
 
 ROUTING_TEST = pd.DataFrame({
-    "threshold": [0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90],
-    "automation_rate": [0.9972, 0.9938, 0.9909, 0.9875, 0.9841, 0.9790, 0.9756, 0.9710, 0.9642],
-    "routing_accuracy": [0.9755, 0.9783, 0.9799, 0.9827, 0.9833, 0.9861, 0.9866, 0.9871, 0.9888],
+    "threshold": [0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95],
+    "automation_rate": [0.9972, 0.9938, 0.9892, 0.9864, 0.9818, 0.9790, 0.9688, 0.9654, 0.9568, 0.9364],
+    "routing_accuracy": [0.9789, 0.9811, 0.9834, 0.9845, 0.9855, 0.9867, 0.9900, 0.9906, 0.9911, 0.9951],
 })
 
 SOURCE_ACCURACY = pd.DataFrame({
-    "source": ["CFPB", "CUAD", "RVL", "synthetic"], "n": [298, 290, 809, 364],
-    "accuracy": [0.9933, 0.9966, 0.9468, 1.0],
+    "source": ["CFPB", "CUAD", "RVL", "Bitext"], "n": [298, 290, 809, 364],
+    "accuracy": [0.9866, 0.9966, 0.9580, 1.0],
 })
 
 # ----------------------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------------------
+def macro_pr(m: dict):
+    """Macro precision and recall: stored values if given, else the mean of the per-class report."""
+    if m.get("macro_precision") is not None:
+        return m["macro_precision"], m["macro_recall"]
+    rep = m["report"]
+    return (round(sum(v[0] for v in rep.values()) / len(rep), 4),
+            round(sum(v[1] for v in rep.values()) / len(rep), 4))
+
+
 def leaderboard() -> pd.DataFrame:
     rows = []
     for name, m in MODELS.items():
+        prec, rec = macro_pr(m)
         rows.append({"Model": name, "Family": m["family"], "Owner": m["owner"],
-                     "Accuracy": m["accuracy"], "Macro F1": m["macro_f1"],
+                     "Accuracy": m["accuracy"], "Macro precision": prec, "Macro recall": rec,
+                     "Macro F1": m["macro_f1"],
                      "Errors (of 1,761)": m["errors"], "Train time (s)": m["train_seconds"],
                      "Probabilities": "Yes" if m["proba"] else "No"})
     return pd.DataFrame(rows).sort_values("Macro F1", ascending=False).reset_index(drop=True)
@@ -150,12 +173,12 @@ def heatmap(cm, labels, title):
 # ----------------------------------------------------------------------------
 # Layout
 # ----------------------------------------------------------------------------
-st.title("📄 Document Classifier: Model Gallery")
+st.title("Document Classifier: Model Gallery")
 st.caption("Six document types (Application, Complaint, Contract, Correspondence, Invoice, Request) · "
            "11,706 documents · 8,184 train / 1,761 validation / 1,761 test")
 
-tab_overview, tab_detail, tab_bilstm, tab_try = st.tabs(
-    ["🏆 Overview", "🔍 Model details", "🧠 BiLSTM deep dive", "⚡ Try it"])
+tab_overview, tab_detail, tab_try = st.tabs(
+    ["Model Leaderboard", "Model details", "Test The Models"])
 
 # ---------------- Overview ----------------
 with tab_overview:
@@ -176,6 +199,8 @@ with tab_overview:
         view, hide_index=True, width="stretch",
         column_config={
             "Accuracy": st.column_config.ProgressColumn(format="%.4f", min_value=0.95, max_value=1.0),
+            "Macro precision": st.column_config.ProgressColumn(format="%.4f", min_value=0.95, max_value=1.0),
+            "Macro recall": st.column_config.ProgressColumn(format="%.4f", min_value=0.95, max_value=1.0),
             "Macro F1": st.column_config.ProgressColumn(format="%.4f", min_value=0.95, max_value=1.0),
             "Train time (s)": st.column_config.NumberColumn(format="%.1f"),
         })
@@ -184,17 +209,17 @@ with tab_overview:
         x=alt.X("Macro F1:Q", scale=alt.Scale(domain=[0.95, 0.99])),
         y=alt.Y("Model:N", sort="-x"),
         color=alt.Color("Family:N"),
-        tooltip=["Model", "Family", "Accuracy", "Macro F1"],
+        tooltip=["Model", "Family", "Accuracy", "Macro precision", "Macro recall", "Macro F1"],
     ).properties(height=280)
     st.altair_chart(chart, width="stretch")
 
     st.info(
-        "All models score within about 1.7 points of each other. The simple TF-IDF + Linear SVM "
-        "beat the BiLSTM on validation (0.9848 vs 0.9753 macro F1), so bag-of-n-grams features are "
-        "very strong on this dataset. Note that the BiLSTM was the only model also scored on the test set here.")
-
-    with st.expander("TF-IDF configuration experiments (Logistic Regression, validation)"):
-        st.dataframe(TFIDF_EXPERIMENTS, hide_index=True, width="stretch")
+        "All models score within about 1.8 points of each other on validation. DistilBERT is first "
+        "(0.9870 macro F1) but only about 0.2 points ahead of the Linear SVM (0.9848), which is within the "
+        "~0.5-point noise Member 5's notebook notes for a single training run. The SVM trains in under a "
+        "second and is a few MB; DistilBERT is about 255 MB and took ~277 ms per document on CPU. "
+        "The BiLSTM (0.9747) trails the TF-IDF models. Only the BiLSTM (0.9780) and DistilBERT (0.9847) "
+        "were also scored once on the test set.")
 
 # ---------------- Model details ----------------
 with tab_detail:
@@ -223,44 +248,6 @@ with tab_detail:
         weakest = rep["F1"].idxmin()
         st.caption(f"Weakest class: **{weakest}** (F1 {rep['F1'].min():.4f}). "
                    "Correspondence and Invoice are the most commonly confused classes across models.")
-    else:
-        st.info("The per-class validation report for this model isn't in the notebook output. "
-                "See the BiLSTM deep dive tab for its test-set report.")
-
-# ---------------- BiLSTM ----------------
-with tab_bilstm:
-    st.subheader("Test-set results (evaluated once)")
-    cols = st.columns(5)
-    for col, (k, v) in zip(cols, BILSTM_TEST.items()):
-        col.metric(k.replace("_", " ").title(), f"{v:.4f}")
-
-    left, right = st.columns([3, 2])
-    with left:
-        st.altair_chart(heatmap(BILSTM_TEST_CM, CLASSES, "Confusion matrix (test)"), width="stretch")
-    with right:
-        st.markdown("**Per-class report**")
-        st.dataframe(report_df(BILSTM_TEST_REPORT).style.format(
-            {"Precision": "{:.4f}", "Recall": "{:.4f}", "F1": "{:.4f}", "Support": "{:.0f}"}),
-            width="stretch")
-        st.markdown("**Accuracy by data source**")
-        st.dataframe(SOURCE_ACCURACY, hide_index=True, width="stretch")
-        st.caption("RVL is the scanned (OCR-noisy) source with 3 classes, so it is the honest test of "
-                   "telling document types apart.")
-
-    st.subheader("Confidence thresholds: automate vs. send to human review")
-    thr = st.slider("Confidence threshold", 0.50, 0.90, 0.80, 0.05)
-    row = ROUTING_TEST.iloc[(ROUTING_TEST["threshold"] - thr).abs().argmin()]
-    a, b = st.columns(2)
-    a.metric("Automated", f"{row['automation_rate']:.1%}")
-    b.metric("Accuracy of automated docs", f"{row['routing_accuracy']:.1%}")
-    long = ROUTING_TEST.melt("threshold", var_name="metric", value_name="value")
-    st.altair_chart(
-        alt.Chart(long).mark_line(point=True).encode(
-            x="threshold:Q", y=alt.Y("value:Q", scale=alt.Scale(domain=[0.96, 1.0])), color="metric:N"
-        ).properties(height=260), width="stretch")
-
-    with st.expander("All BiLSTM experiments (validation)"):
-        st.dataframe(BILSTM_EXPERIMENTS, hide_index=True, width="stretch")
 
 # ---------------- Try it ----------------
 import html as _html
@@ -316,16 +303,6 @@ def extract_text(uploaded) -> str:
 def load_joblib(path: str):
     import joblib
     return joblib.load(path)
-
-
-@st.cache_resource
-def load_bilstm(bundle_dir: str):
-    import tensorflow as tf
-    b = Path(bundle_dir)
-    cfg = json.loads((b / "model_config.json").read_text())
-    word_index = json.loads((b / "tokenizer.json").read_text())["word_index"]
-    model = tf.keras.models.load_model(b / "best_bilstm.keras", compile=False)
-    return model, cfg, word_index
 
 
 def n_features_of(obj):
